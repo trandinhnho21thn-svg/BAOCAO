@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Warranty KPI Analytics</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/file-saver/dist/FileSaver.min.js"></script>
+
+  <style>
+    body {
+      font-family: Inter, sans-serif;
+    }
+
+    .card {
+      background: white;
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+    }
+  </style>
+</head>
+<body class="bg-slate-100">
+
+<div class="min-h-screen p-4 md:p-6">
+
+  <div class="max-w-7xl mx-auto">
+
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-4xl font-bold text-slate-800">
+          Warranty KPI Analytics
+        </h1>
+
+        <p class="text-slate-500 mt-2">
+          Dashboard phân tích bảo hành điện tử gia dụng
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-3">
+
+        <label class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-2xl cursor-pointer font-semibold">
+          Upload File Excel
+          <input type="file" id="fileInput" class="hidden" accept=".xlsx,.xls">
+        </label>
+
+        <button onclick="downloadPendingCases()"
+          class="bg-red-600 hover:bg-red-700 text-white px-5 py-3 rounded-2xl font-semibold">
+          Download Ca Chưa Hoàn Thành
+        </button>
+
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
+
+      <div class="card">
+        <div class="text-slate-500">Tổng Ca</div>
+        <div id="totalCases" class="text-3xl font-bold mt-2">0</div>
+      </div>
+
+      <div class="card">
+        <div class="text-slate-500">IN</div>
+        <div id="inCases" class="text-3xl font-bold mt-2 text-blue-600">0</div>
+      </div>
+
+      <div class="card">
+        <div class="text-slate-500">OUT</div>
+        <div id="outCases" class="text-3xl font-bold mt-2 text-green-600">0</div>
+      </div>
+
+      <div class="card">
+        <div class="text-slate-500">Đợi LK</div>
+        <div id="waitingPartCases" class="text-3xl font-bold mt-2 text-orange-500">0</div>
+      </div>
+
+      <div class="card">
+        <div class="text-slate-500">ĐMX</div>
+        <div id="dmxCases" class="text-3xl font-bold mt-2 text-purple-600">0</div>
+      </div>
+
+      <div class="card">
+        <div class="text-slate-500">Chưa Hoàn Thành</div>
+        <div id="pendingCases" class="text-3xl font-bold mt-2 text-red-600">0</div>
+      </div>
+
+    </div>
+
+    <div class="card mb-6">
+
+      <div class="flex flex-wrap gap-3 items-center justify-between mb-5">
+
+        <div>
+          <h2 class="text-2xl font-bold">Bộ Lọc KPI</h2>
+          <p class="text-slate-500">Theo dõi KPI theo thời gian hoàn thành</p>
+        </div>
+
+        <select id="kpiFilter"
+          class="border border-slate-300 rounded-2xl px-4 py-3"
+          onchange="renderKPIReport()">
+          <option value="ALL">Tất cả KPI</option>
+          <option value="24">24H</option>
+          <option value="36">36H</option>
+          <option value="48">48H</option>
+          <option value="72">72H</option>
+          <option value=">72">>72H</option>
+        </select>
+
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+
+        <div class="bg-green-100 rounded-2xl p-5 text-center">
+          <div class="text-green-700 font-semibold">24H</div>
+          <div id="kpi24" class="text-3xl font-bold mt-2">0</div>
+        </div>
+
+        <div class="bg-blue-100 rounded-2xl p-5 text-center">
+          <div class="text-blue-700 font-semibold">36H</div>
+          <div id="kpi36" class="text-3xl font-bold mt-2">0</div>
+        </div>
+
+        <div class="bg-yellow-100 rounded-2xl p-5 text-center">
+          <div class="text-yellow-700 font-semibold">48H</div>
+          <div id="kpi48" class="text-3xl font-bold mt-2">0</div>
+        </div>
+
+        <div class="bg-orange-100 rounded-2xl p-5 text-center">
+          <div class="text-orange-700 font-semibold">72H</div>
+          <div id="kpi72" class="text-3xl font-bold mt-2">0</div>
+        </div>
+
+        <div class="bg-red-100 rounded-2xl p-5 text-center">
+          <div class="text-red-700 font-semibold">>72H</div>
+          <div id="kpiOver72" class="text-3xl font-bold mt-2">0</div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+
+      <div class="card">
+        <h2 class="text-xl font-bold mb-5">KPI Completion</h2>
+        <canvas id="kpiChart"></canvas>
+      </div>
+
+      <div class="card">
+        <h2 class="text-xl font-bold mb-5">IN / OUT Theo Ngày</h2>
+        <canvas id="inOutChart"></canvas>
+      </div>
+
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+
+      <div class="card">
+        <h2 class="text-xl font-bold mb-5">Nhóm Sản Phẩm Lỗi Nhiều</h2>
+        <canvas id="productGroupChart"></canvas>
+      </div>
+
+      <div class="card">
+        <h2 class="text-xl font-bold mb-5">Linh Kiện Thay Nhiều</h2>
+        <canvas id="partsChart"></canvas>
+      </div>
+
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+
+      <div class="card">
+        <h2 class="text-xl font-bold mb-5">KPI Theo Trạm</h2>
+        <canvas id="stationChart"></canvas>
+      </div>
+
+      <div class="card">
+        <h2 class="text-xl font-bold mb-5">KPI ĐMX Theo Trạm</h2>
+        <canvas id="dmxChart"></canvas>
+      </div>
+
+    </div>
+
+    <div class="card mb-6">
+
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-5">
+        <div>
+          <h2 class="text-2xl font-bold">Danh Sách Ca Chưa Hoàn Thành</h2>
+          <p class="text-slate-500">Thống kê theo trạng thái & trạm</p>
+        </div>
+
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Tìm kiếm..."
+          class="border border-slate-300 rounded-2xl px-4 py-3 w-full lg:w-80"
+          onkeyup="searchTable()"
+        >
+      </div>
+
+      <div class="overflow-auto">
+
+        <table class="w-full min-w-[1400px] text-sm">
+          <thead>
+            <tr class="border-b bg-slate-100 text-left">
+              <th class="p-3">Số</th>
+              <th class="p-3">Nhận</th>
+              <th class="p-3">Hoàn thành</th>
+              <th class="p-3">KPI</th>
+              <th class="p-3">Trạng thái</th>
+              <th class="p-3">Trạm</th>
+              <th class="p-3">Nhóm SP</th>
+              <th class="p-3">Linh kiện</th>
+              <th class="p-3">Đặt ứng</th>
+              <th class="p-3">Ngày xuất</th>
+              <th class="p-3">ĐMX</th>
+              <th class="p-3">Nhắc nhở</th>
+            </tr>
+          </thead>
+
+          <tbody id="tableBody"></tbody>
+
+        </table>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+
+let rawData = [];
+let pendingRows = [];
+
+let charts = {};
+
+const vietnamHolidays = [
+  '2026-01-01',
+  '2026-02-16',
+  '2026-02-17',
+  '2026-02-18',
+  '2026-02-19',
+  '2026-02-20',
+  '2026-04-30',
+  '2026-05-01',
+  '2026-09-02'
+];
+
+function isHoliday(date) {
+  const iso = date.toISOString().split('T')[0];
+  return vietnamHolidays.includes(iso);
+}
+
+function isWeekend(date) {
+  return date.getDay() === 0 || date.getDay() === 6;
+}
+
+function calculateWorkingHours(start, end) {
+
+  if (!start || !end) return null;
+
+  let totalHours = 0;
+  let current = new Date(start);
+
+  while (current < end) {
+
+    if (!isWeekend(current) && !isHoliday(current)) {
+      totalHours += 1;
+    }
+
+    current.setHours(current.getHours() + 1);
+  }
+
+  return totalHours;
+}
+
+function classifyKPI(hours) {
+
+  if (hours === null) return 'Pending';
+
+  if (hours <= 24) return '24H';
+  if (hours <= 36) return '36H';
+  if (hours <= 48) return '48H';
+  if (hours <= 72) return '72H';
+
+  return '>72H';
+}
+
+function parseExcelDate(value) {
+
+  if (!value) return null;
+
+  if (typeof value === 'number') {
+    return new Date((value - 25569) * 86400 * 1000);
+  }
+
+  const d = new Date(value);
+
+  if (isNaN(d)) return null;
+
+  return d;
+}
+
+function renderCards(summary) {
+
+  document.getElementById('totalCases').innerText = summary.total;
+  document.getElementById('inCases').innerText = summary.inCases;
+  document.getElementById('outCases').innerText = summary.outCases;
+  document.getElementById('waitingPartCases').innerText = summary.waiting;
+  document.getElementById('dmxCases').innerText = summary.dmx;
+  document.getElementById('pendingCases').innerText = summary.pending;
+
+  document.getElementById('kpi24').innerText = summary.kpi24;
+  document.getElementById('kpi36').innerText = summary.kpi36;
+  document.getElementById('kpi48').innerText = summary.kpi48;
+  document.getElementById('kpi72').innerText = summary.kpi72;
+  document.getElementById('kpiOver72').innerText = summary.kpiOver72;
+}
+
+function renderTable(rows) {
+
+  const tbody = document.getElementById('tableBody');
+
+  tbody.innerHTML = '';
+
+  rows.forEach(r => {
+
+    const tr = document.createElement('tr');
+
+    tr.className = 'border-b hover:bg-slate-50';
+
+    tr.innerHTML = `
+      <td class="p-3 font-semibold">${r.so || ''}</td>
+      <td class="p-3">${r.nhan || ''}</td>
+      <td class="p-3">${r.hoanThanh || ''}</td>
+      <td class="p-3">${r.kpi}</td>
+      <td class="p-3">${r.trangThai}</td>
+      <td class="p-3">${r.tram}</td>
+      <td class="p-3">${r.nhomSP}</td>
+      <td class="p-3">${r.linhKien}</td>
+      <td class="p-3">${r.datUng}</td>
+      <td class="p-3">${r.ngayXuat}</td>
+      <td class="p-3">${r.isDMX ? 'ĐMX' : ''}</td>
+      <td class="p-3 text-red-600 font-semibold">${r.remind}</td>
+    `;
+
+    tbody.appendChild(tr);
+  });
+}
+
+function renderChart(id, type, labels, data, label) {
+
+  if (charts[id]) charts[id].destroy();
+
+  charts[id] = new Chart(document.getElementById(id), {
+    type,
+    data: {
+      labels,
+      datasets: [{
+        label,
+        data,
+        backgroundColor: [
+          '#2563EB',
+          '#16A34A',
+          '#EAB308',
+          '#F97316',
+          '#DC2626',
+          '#7C3AED'
+        ],
+        borderColor: '#2563EB'
+      }]
+    }
+  });
+}
+
+function searchTable() {
+
+  const keyword = document.getElementById('searchInput').value.toLowerCase();
+
+  const rows = document.querySelectorAll('#tableBody tr');
+
+  rows.forEach(row => {
+    row.style.display = row.innerText.toLowerCase().includes(keyword)
+      ? ''
+      : 'none';
+  });
+}
+
+function renderKPIReport() {
+
+  const selected = document.getElementById('kpiFilter').value;
+
+  if (selected === 'ALL') {
+    renderTable(pendingRows);
+    return;
+  }
+
+  const filtered = pendingRows.filter(r => r.kpi.includes(selected));
+
+  renderTable(filtered);
+}
+
+function downloadPendingCases() {
+
+  const worksheet = XLSX.utils.json_to_sheet(pendingRows);
+  const workbook = XLSX.utils.book_new();
+
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Pending');
+
+  XLSX.writeFile(workbook, 'BaoCao_ChuaHoanThanh.xlsx');
+}
+
+function analyzeData(data) {
+
+  rawData = data;
+
+  const summary = {
+    total: 0,
+    inCases: 0,
+    outCases: 0,
+    waiting: 0,
+    dmx: 0,
+    pending: 0,
+    kpi24: 0,
+    kpi36: 0,
+    kpi48: 0,
+    kpi72: 0,
+    kpiOver72: 0
+  };
+
+  const productGroups = {};
+  const parts = {};
+  const stations = {};
+  const dmxStations = {};
+  const dailyIn = {};
+  const dailyOut = {};
+
+  pendingRows = [];
+
+  data.forEach(row => {
+
+    summary.total++;
+
+    const receiveDate = parseExcelDate(row['Nhận']);
+    const finishDate = parseExcelDate(row['Hoàn thành']);
+
+    const receiveText = receiveDate
+      ? receiveDate.toLocaleDateString('vi-VN')
+      : '';
+
+    const finishText = finishDate
+      ? finishDate.toLocaleDateString('vi-VN')
+      : '';
+
+    if (receiveDate) {
+      summary.inCases++;
+
+      const key = receiveDate.toLocaleDateString('vi-VN');
+
+      dailyIn[key] = (dailyIn[key] || 0) + 1;
+    }
+
+    if (finishDate) {
+      summary.outCases++;
+
+      const key = finishDate.toLocaleDateString('vi-VN');
+
+      dailyOut[key] = (dailyOut[key] || 0) + 1;
+    }
+
+    const workingHours = calculateWorkingHours(receiveDate, finishDate);
+
+    const kpi = classifyKPI(workingHours);
+
+    if (kpi === '24H') summary.kpi24++;
+    if (kpi === '36H') summary.kpi36++;
+    if (kpi === '48H') summary.kpi48++;
+    if (kpi === '72H') summary.kpi72++;
+    if (kpi === '>72H') summary.kpiOver72++;
+
+    const trangThai = row['Trạng thái'] || '';
+    const tram = row['Trạm'] || 'Unknown';
+    const nhomSP = row['Nhóm sản phẩm'] || 'Unknown';
+    const linhKien = row['Tên hàng hoá xuất'] || 'Không có';
+
+    productGroups[nhomSP] = (productGroups[nhomSP] || 0) + 1;
+
+    if (linhKien && linhKien !== 'Không có') {
+      parts[linhKien] = (parts[linhKien] || 0) + 1;
+    }
+
+    if (!stations[tram]) {
+      stations[tram] = {
+        total: 0,
+        completed: 0
+      };
+    }
+
+    stations[tram].total++;
+
+    if (finishDate) {
+      stations[tram].completed++;
+    }
+
+    const isDMX = !!row['Jobcard'];
+
+    if (isDMX) {
+      summary.dmx++;
+
+      if (!dmxStations[tram]) {
+        dmxStations[tram] = 0;
+      }
+
+      dmxStations[tram]++;
+    }
+
+    let remind = '';
+
+    const ngayDatUng = row['Ngày Đặt Ứng'];
+
+    if (
+      trangThai.toLowerCase().includes('đợi linh kiện') &&
+      !ngayDatUng
+    ) {
+      remind = 'Cần tích đặt ứng Bravo';
+    }
+
+    let ngayXuat = '';
+
+    const ngayXuatKho = parseExcelDate(row['Ngày xuất']);
+    const ngayGuiThao = parseExcelDate(row['Ngày gửi theo File của Thảo']);
+
+    if (ngayXuatKho && ngayXuatKho.getFullYear() > 2024) {
+      ngayXuat = ngayXuatKho.toLocaleDateString('vi-VN');
+    } else if (ngayGuiThao && ngayGuiThao.getFullYear() > 2024) {
+      ngayXuat = ngayGuiThao.toLocaleDateString('vi-VN');
+    }
+
+    const record = {
+      so: row['Số'],
+      nhan: receiveText,
+      hoanThanh: finishText,
+      kpi,
+      trangThai,
+      tram,
+      nhomSP,
+      linhKien,
+      datUng: ngayDatUng || '',
+      ngayXuat,
+      isDMX,
+      remind
+    };
+
+    if (!finishDate) {
+      pendingRows.push(record);
+      summary.pending++;
+    }
+
+  });
+
+  renderCards(summary);
+  renderTable(pendingRows);
+
+  renderChart(
+    'kpiChart',
+    'doughnut',
+    ['24H', '36H', '48H', '72H', '>72H'],
+    [
+      summary.kpi24,
+      summary.kpi36,
+      summary.kpi48,
+      summary.kpi72,
+      summary.kpiOver72
+    ],
+    'KPI'
+  );
+
+  renderChart(
+    'inOutChart',
+    'line',
+    Object.keys(dailyIn),
+    Object.values(dailyIn),
+    'IN Cases'
+  );
+
+  renderChart(
+    'productGroupChart',
+    'bar',
+    Object.keys(productGroups),
+    Object.values(productGroups),
+    'Nhóm sản phẩm'
+  );
+
+  renderChart(
+    'partsChart',
+    'bar',
+    Object.keys(parts).slice(0, 10),
+    Object.values(parts).slice(0, 10),
+    'Linh kiện'
+  );
+
+  renderChart(
+    'stationChart',
+    'bar',
+    Object.keys(stations),
+    Object.keys(stations).map(k => {
+      const s = stations[k];
+      return Math.round((s.completed / s.total) * 100);
+    }),
+    'KPI Trạm (%)'
+  );
+
+  renderChart(
+    'dmxChart',
+    'bar',
+    Object.keys(dmxStations),
+    Object.values(dmxStations),
+    'ĐMX'
+  );
+}
+
+
+document.getElementById('fileInput').addEventListener('change', function(e) {
+
+  const file = e.target.files[0];
+
+  const reader = new FileReader();
+
+  reader.onload = function(event) {
+
+    const data = new Uint8Array(event.target.result);
+
+    const workbook = XLSX.read(data, { type: 'array' });
+
+    const sheetName = workbook.SheetNames[0];
+
+    const worksheet = workbook.Sheets[sheetName];
+
+    const json = XLSX.utils.sheet_to_json(worksheet);
+
+    analyzeData(json);
+  };
+
+  reader.readAsArrayBuffer(file);
+});
+
+</script>
+
+</body>
+</html>
